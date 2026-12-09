@@ -1,0 +1,46 @@
+name: Gerar IPA iOS
+
+on:
+  workflow_dispatch: # Permite rodar manualmente clicando em um botão
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Instalar dependências
+        run: npm install
+
+      - name: Compilar projeto web (Ionic)
+        run: npm run build
+
+      - name: Adicionar ou sincronizar iOS (Capacitor)
+        run: |
+          if [ ! -d "ios" ]; then
+            npx cap add ios
+          fi
+          npx cap sync ios
+
+      - name: Compilar app sem assinatura (Xcode)
+        run: |
+          cd ios/App
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos CODE_SIGNING_REQUIRED=NO CODE_SIGNING_IDENTITY="" build
+
+      - name: Empacotar arquivo .ipa
+        run: |
+          mkdir -p Payload
+          cp -r ~/Library/Developer/Xcode/DerivedData/*/Build/Products/Release-iphoneos/App.app Payload/
+          zip -r meu_app.ipa Payload
+
+      - name: Disponibilizar .ipa para download
+        uses: actions/upload-artifact@v4
+        with:
+          name: meu-app-ios
+          path: meu_app.ipa
